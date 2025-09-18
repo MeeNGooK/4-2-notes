@@ -1,0 +1,46 @@
+module mathOps
+contains
+  attributes(global) subroutine saxpy(x, y, a, nx, ny, nz)
+    implicit none
+    real :: x(:,:,:), y(:,:,:)
+    real, value :: a
+    integer, value :: nx, ny, nz
+    integer :: i, j, k
+
+    i = (blockIdx%x-1)*blockDim%x + threadIdx%x
+    j = (blockIdx%y-1)*blockDim%y + threadIdx%y
+    k = (blockIdx%z-1)*blockDim%z + threadIdx%z
+
+    if (i <= nx .and. j <= ny .and. k <= nz) then
+      y(i,j,k) = y(i,j,k) + a * x(i,j,k)
+    end if
+  end subroutine saxpy
+end module mathOps
+
+program testSaxpy
+  use mathOps
+  use cudafor
+  implicit none
+  integer, parameter :: N = 100
+  real :: x(N, N, N), y(N, N, N), a
+  real, device :: x_d(N, N, N), y_d(N, N, N)
+  type(dim3) :: grid, tBlock
+  integer :: i, j, k
+  tBlock = dim3(8,8,8)
+  grid   = dim3( (N+7)/8, (N+7)/8, (N+7)/8 )
+  a=3.0
+  do i=1, N
+    do j=1, N
+      do k=1, N
+        x(i,j,k) = i+j+k
+        y(i,j,k) = i*j*k
+      end do
+    end do
+  end do
+
+  x_d = x
+  y_d = y
+  call saxpy<<<grid, tBlock>>>(x_d, y_d, a,N,N,N)
+  y = y_d
+  write(*,*) 'y(50,40,33): ', y(50,40,33)
+end program testSaxpy
